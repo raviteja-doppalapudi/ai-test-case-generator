@@ -96,3 +96,30 @@ describe('generatePlaywrightTests with untrusted AI output', () => {
     expect(result.diagnostics).toHaveLength(0);
   });
 });
+
+describe('structured assertions', () => {
+  const pageData = mockPageData;
+  const withAssertions = [{
+    ...mockTestCases[0],
+    assertions: [
+      { type: 'elementVisible' as const, selector: "button[name='go']" },
+      { type: 'textVisible' as const, text: "It's here" },
+      { type: 'urlContains' as const, value: 'a.b' },
+      { type: 'titleContains' as const, value: 'Example' }
+    ]
+  }];
+
+  test('renders each assertion type as an expect call', () => {
+    const content = generatePlaywrightTests(withAssertions, pageData);
+    expect(content).toContain("page.locator('button[name=\\'go\\']').first()).toBeVisible()");
+    expect(content).toContain("page.getByText('It\\'s here').first()).toBeVisible()");
+    expect(content).toContain("toHaveURL(new RegExp('a\\\\.b'))");
+    expect(content).toContain("toHaveTitle(new RegExp('Example'))");
+    expect(content).not.toContain('TODO');
+  });
+
+  test('falls back to a body check when no assertions exist', () => {
+    const content = generatePlaywrightTests(mockTestCases, pageData);
+    expect(content).toContain("page.locator('body')).toBeVisible()");
+  });
+});
