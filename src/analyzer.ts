@@ -3,12 +3,23 @@ import * as dotenv from 'dotenv';
 
 dotenv.config();
 
+/**
+ * The only assertion kinds the generator knows how to emit. Anything else the
+ * AI returns is dropped by sanitizeAssertions.
+ */
+export type Assertion =
+  | { type: 'elementVisible'; selector: string }
+  | { type: 'textVisible'; text: string }
+  | { type: 'urlContains'; value: string }
+  | { type: 'titleContains'; value: string };
+
 export interface TestCase {
   name: string;
   description: string;
   steps: string[];
   expectedResult: string;
   priority: 'high' | 'medium' | 'low';
+  assertions?: Assertion[];
 }
 
 const PROMPT = (pageData: PageData) => `You are a QA Functional and Automation engineer. Analyze this web page data and generate comprehensive test cases.
@@ -36,9 +47,17 @@ Format:
     "description": "what is being tested",
     "steps": ["step 1", "step 2"],
     "expectedResult": "expected outcome",
-    "priority": "high" | "medium" | "low"
+    "priority": "high" | "medium" | "low",
+    "assertions": [
+      { "type": "elementVisible", "selector": "CSS selector of an element that exists on the page" },
+      { "type": "textVisible", "text": "text that appears on the page" },
+      { "type": "urlContains", "value": "part of the expected URL" },
+      { "type": "titleContains", "value": "part of the expected page title" }
+    ]
   }
-]`;
+]
+
+Each test case needs 1-3 assertions. Use only the four assertion types shown above, and only selectors and text that appear in the page data.`;
 
 const DEFAULT_OLLAMA_URL = 'http://localhost:11434';
 
@@ -192,6 +211,54 @@ export async function analyzeAndGenerateTests(pageData: PageData): Promise<TestC
  * first and falls back to extracting the first JSON array it can find.
  */
 export function parseTestCases(raw: string): TestCase[] {
+  return parseRawTestCases(raw).map(tc => {
+    if (!('assertions' in tc)) return tc;
+    return { ...tc, assertions: sanitizeAssertions(tc.assertions) };
+  });
+}
+
+/**
+ * Keeps only well-formed assertions of a supported type. AI output is
+ * untrusted, so unknown types and non-string or empty values are discarded.
+ */
+export function sanitizeAssertions(raw: unknown): Assertion[] {
+  if (!Array.isArray(raw)) return [];
+  const result: Assertion[] = [];
+  const text = (v: unknown): string | null =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const a = item as Record<string, unknown>;
+    switch (a.type) {
+      case 'elementVisible': {
+        const selector = text(a.selector);
+        if (selector) result.push({ type: 'elementVisible', selector });
+        break;
+      }
+      case 'textVisible': {
+        const t = text(a.text);
+        if (t) result.push({ type: 'textVisible', text: t });
+        break;
+      }
+      case 'urlContains': {
+        const value = text(a.value);
+        if (value) result.push({ type: 'urlContains', value });
+        break;
+      }
+      case 'titleContains': {
+        const value = text(a.value);
+        if (value) result.push({ type: 'titleContains', value });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+  return result;
+}
+
+function parseRawTestCases(raw: string): TestCase[] {
   const cleaned = raw
     .replace(/```json|```/g, '')
     .replace(/,\s*]/g, ']')
