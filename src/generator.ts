@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { TestCase } from './analyzer';
+import { Assertion, TestCase } from './analyzer';
 import { PageData } from './scraper';
 
 /**
@@ -23,6 +23,40 @@ export function toSingleLine(value: string): string {
   return String(value).replace(/\s*[\r\n]+\s*/g, ' ').trim();
 }
 
+/**
+ * Escapes a value for use inside a RegExp built with `new RegExp('...')`.
+ */
+function escapeForRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Renders one structured assertion as a Playwright `expect` call. Values are
+ * escaped because they come from AI output.
+ */
+export function renderAssertion(assertion: Assertion): string {
+  switch (assertion.type) {
+    case 'elementVisible':
+      return `await expect(page.locator('${escapeForSingleQuotes(assertion.selector)}').first()).toBeVisible();`;
+    case 'textVisible':
+      return `await expect(page.getByText('${escapeForSingleQuotes(assertion.text)}').first()).toBeVisible();`;
+    case 'urlContains':
+      return `await expect(page).toHaveURL(new RegExp('${escapeForSingleQuotes(escapeForRegex(assertion.value))}'));`;
+    case 'titleContains':
+      return `await expect(page).toHaveTitle(new RegExp('${escapeForSingleQuotes(escapeForRegex(assertion.value))}'));`;
+    default:
+      return '';
+  }
+}
+
+function renderAssertions(tc: TestCase): string {
+  const lines = (tc.assertions ?? []).map(renderAssertion).filter(Boolean);
+  if (lines.length === 0) {
+    return `// No supported assertions were generated for this test\n    await expect(page.locator('body')).toBeVisible();`;
+  }
+  return lines.join('\n    ');
+}
+
 export function generatePlaywrightTests(
   testCases: TestCase[],
   pageData: PageData
@@ -38,7 +72,7 @@ export function generatePlaywrightTests(
     await page.goto('${url}');
 
     ${tc.steps.map(step => `// ${toSingleLine(step)}`).join('\n    ')}
-    // TODO: Add assertions based on expected result
+    ${renderAssertions(tc)}
   });`).join('\n');
 
   return `import { test, expect } from '@playwright/test';

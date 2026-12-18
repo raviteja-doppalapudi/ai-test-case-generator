@@ -266,3 +266,33 @@ describe('analyzeAndGenerateTests provider routing', () => {
     await expect(analyzeAndGenerateTests(pageData)).rejects.toThrow('Ollama error');
   });
 });
+
+describe('sanitizeAssertions', () => {
+  const { sanitizeAssertions } = require('../analyzer');
+
+  test('keeps supported assertions and drops unsupported ones', () => {
+    const result = sanitizeAssertions([
+      { type: 'elementVisible', selector: 'h1' },
+      { type: 'runScript', code: 'alert(1)' },
+      { type: 'textVisible', text: '' },
+      { type: 'urlContains', value: 42 },
+      null,
+      'nonsense'
+    ]);
+    expect(result).toEqual([{ type: 'elementVisible', selector: 'h1' }]);
+  });
+
+  test('returns an empty list for non-array input', () => {
+    expect(sanitizeAssertions(undefined)).toEqual([]);
+    expect(sanitizeAssertions('x')).toEqual([]);
+  });
+
+  test('parseTestCases attaches sanitized assertions', () => {
+    const { parseTestCases } = require('../analyzer');
+    const raw = JSON.stringify([{
+      name: 'n', description: 'd', steps: [], expectedResult: 'e', priority: 'high',
+      assertions: [{ type: 'titleContains', value: 'Home' }, { type: 'bad' }]
+    }]);
+    expect(parseTestCases(raw)[0].assertions).toEqual([{ type: 'titleContains', value: 'Home' }]);
+  });
+});
