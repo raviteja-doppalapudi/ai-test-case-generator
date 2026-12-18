@@ -28,4 +28,25 @@ jobs:
         run: npm run typecheck
 
       - name: Run unit tests
-        run: npm run test:unit
+        run: npm run test:unit
+
+
+  docker-build:
+    name: Docker Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t ai-test-generator .
+
+      - name: Check Node.js is available in the image
+        run: docker run --rm --entrypoint node ai-test-generator --version
+
+      - name: Check Java is available in the image
+        run: docker run --rm --entrypoint java ai-test-generator -version
+
+      - name: Check Playwright is available in the image
+        run: docker run --rm --entrypoint npx ai-test-generator playwright --version
