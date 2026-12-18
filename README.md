@@ -76,6 +76,26 @@ That's it — the tool handles everything else automatically.
 
 ---
 
+### Run with Docker (no Java or Chromium install)
+
+If you have [Docker](https://docs.docker.com/get-docker/), you can skip Node.js, Java and Chromium. Ollama still runs on your machine, or use an API key provider.
+
+```bash
+docker build -t ai-test-generator .
+docker run -it --rm \
+  --env-file .env \
+  -e OLLAMA_URL=http://host.docker.internal:11434 \
+  --add-host=host.docker.internal:host-gateway \
+  -v "$(pwd)/output:/app/output" \
+  -v "$(pwd)/allure-results:/app/allure-results" \
+  -v "$(pwd)/allure-report:/app/allure-report" \
+  ai-test-generator https://example.com
+```
+
+Generated tests are written to `output/` and a static report to `allure-report/`. View it with `npx allure open allure-report`.
+
+---
+
 ## What Happens Next
 
 | Step | What the tool does |
@@ -208,7 +228,6 @@ Ideas that would make good contributions. Issues labelled `good first issue` are
 - More providers (Azure OpenAI)
 - Smarter assertions in generated tests, replacing the `TODO` placeholders
 - Crawl multiple pages from a single run
-- Docker image so Java and Chromium do not need to be installed locally
 - Accessibility checks with axe-core
 - JSON and HTML report output as an alternative to Allure
 
@@ -228,4 +247,4 @@ MIT License — free to use, modify, and distribute.
 
 ## Author
 
-Built by an experienced Senior QA Automation and AI engineer , as an open source contribution to make quality testing accessible to Federal Websites.
+Built by an experienced Senior QA Automation and AI engineer , as an open source contribution to make quality testing accessible to Federal Websites.
