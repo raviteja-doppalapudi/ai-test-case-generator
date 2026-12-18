@@ -59,11 +59,21 @@ async function main() {
     console.log('\n⚠️  Some tests did not pass. Check the report for details.');
   }
 
-  console.log('\n⏳ Opening your test report...');
-  try {
-    execSync('npx allure serve allure-results', { stdio: 'inherit' });
-  } catch {
-    console.log('\n⚠️  Could not open the report. Run "npx allure serve allure-results" manually.');
+  if (process.env.SERVE_REPORT === 'false') {
+    console.log('\n⏳ Building your test report...');
+    try {
+      execSync('npx allure generate allure-results --clean -o allure-report', { stdio: 'inherit' });
+      console.log('\n✅ Report saved to the allure-report folder. Open allure-report/index.html through a local web server (for example "npx allure open allure-report").');
+    } catch {
+      console.log('\n⚠️  Could not build the report. Run "npm run allure:generate" manually.');
+    }
+  } else {
+    console.log('\n⏳ Opening your test report...');
+    try {
+      execSync('npx allure serve allure-results', { stdio: 'inherit' });
+    } catch {
+      console.log('\n⚠️  Could not open the report. Run "npx allure serve allure-results" manually.');
+    }
   }
 
   console.log('\n==========================================');
